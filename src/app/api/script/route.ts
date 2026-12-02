@@ -5,6 +5,9 @@ import { fetchWithRetry } from "../../lib/retry-fetch";
 
 export const maxDuration = 50;
 
+const GEMINI_MODEL = "gemini-2.5-flash";
+const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+
 type ScriptResponse = {
   hook: string;
   body: string;
@@ -20,6 +23,16 @@ function isScriptResponse(value: unknown): value is ScriptResponse {
 }
 
 export async function POST(request: Request) {
+  try {
+    return await handleScriptRequest(request);
+  } catch (error) {
+    await logCriticalError(error, { source: "Script generation", url: request.url });
+    const message = error instanceof Error && error.message ? error.message : "Failed to generate script";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+async function handleScriptRequest(request: Request) {
   try {
     await verifyFirebaseToken(request);
   } catch (error) {
@@ -73,10 +86,12 @@ ${idea.trim()}
 
 The video format is ${mode}. Keep the writing natural, clear, and human; avoid hype, unsupported claims, and generic filler. The hook should be 3–10 words, the body should be a spoken-friendly sentence or two that fits the video length, and the CTA should be 2–8 words. Return only a JSON object with exactly three string properties: "hook", "body", and "cta".`;
 
+  // Two attempts at 20s each keeps the retry chain inside maxDuration so the
+  // error logging that follows a failure still gets to run.
   let response: Response;
   try {
     response = await fetchWithRetry(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+      GEMINI_ENDPOINT,
       {
         method: "POST",
         headers: {
@@ -88,7 +103,7 @@ The video format is ${mode}. Keep the writing natural, clear, and human; avoid h
           generationConfig: { responseMimeType: "application/json", temperature: 0.75 },
         }),
       },
-      { timeoutMs: 15_000 },
+      { attempts: 2, timeoutMs: 20_000 },
     );
   } catch (error) {
     await logCriticalError(error, { source: "Gemini script request", url: request.url });

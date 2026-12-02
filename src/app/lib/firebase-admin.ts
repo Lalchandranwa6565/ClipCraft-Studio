@@ -6,10 +6,16 @@ import { addUtcMonths, planCatalog, type PlanId } from "./plan-catalog";
 
 export const SUPER_ADMIN_EMAIL = "ranwalalchand9@gmail.com";
 
+// Env vars often hold the PEM on one line with literal "\n" sequences and,
+// when pasted from a JSON key file, wrapping quotes. Normalize both.
+function normalizePrivateKey(raw: string | undefined) {
+  return raw?.trim().replace(/^"|"$/g, "").replace(/\\n/g, "\n");
+}
+
 function getAdminApp() {
-  const projectId = process.env.FIREBASE_PROJECT_ID;
-  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-  const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n");
+  const projectId = process.env.FIREBASE_PROJECT_ID?.trim();
+  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL?.trim();
+  const privateKey = normalizePrivateKey(process.env.FIREBASE_PRIVATE_KEY);
   if (!projectId || !clientEmail || !privateKey) {
     throw new Error("Firebase Admin credentials are not configured on the server.");
   }
