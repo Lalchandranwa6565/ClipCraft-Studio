@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if false;
+
+      match /projects/{projectId} {
+        allow read: if request.auth != null && request.auth.uid == userId;
+        allow create, update: if request.auth != null
+          && request.auth.uid == userId
+          && request.resource.data.keys().hasAll(['id', 'name', 'updatedAt', 'videoPath'])
+          && request.resource.data.id == projectId
+          && request.resource.data.videoPath.matches('users/' + userId + '/projects/.*');
+        allow delete: if request.auth != null && request.auth.uid == userId;
+      }
+
+      match /exports/{exportId} {
+        allow read, write: if false;
+      }
+    }
+
+    match /billingSubscriptions/{subscriptionId} {
+      allow read, write: if false;
+    }
+    match /billingPayments/{paymentId} {
+      allow read, write: if false;
+    }
+    match /settings/{settingId} {
+      allow read, write: if false;
+    }
+    match /adminAuditLogs/{logId} {
+      allow read, write: if false;
+    }
+    match /error_logs/{errorId} {
+      allow read, write: if false;
+    }
+    match /error_log_rate_limits/{userId} {
+      allow read, write: if false;
+    }
+  }
+}
